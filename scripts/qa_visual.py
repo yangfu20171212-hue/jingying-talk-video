@@ -43,11 +43,12 @@ def main():
     times = [float(x) for x in a.times.split(",") if x.strip()]
     tmp = Path(tempfile.mkdtemp(prefix="qav_"))
     fnt = font(26)
-    # --- black / freeze detect
-    r = run(["ffmpeg", "-hide_banner", "-i", a.video, "-vf", "blackdetect=d=0.2:pix_th=0.10", "-an", "-f", "null", "-"])
+    # --- black / freeze detect（一次解码同时跑两个滤镜；先缩到 270x480 省算力，滤镜判定不受影响）
+    r = run(["ffmpeg", "-hide_banner", "-i", a.video, "-vf",
+             "scale=270:480:flags=fast_bilinear,blackdetect=d=0.2:pix_th=0.10,freezedetect=n=-55dB:d=2.5",
+             "-an", "-f", "null", "-"])
     blacks = re.findall(r"black_start:([\d.]+) black_end:([\d.]+)", r.stderr)
-    r2 = run(["ffmpeg", "-hide_banner", "-i", a.video, "-vf", "freezedetect=n=-55dB:d=2.5", "-an", "-f", "null", "-"])
-    fz_all = [float(x) for x in re.findall(r"freeze_start: ([\d.]+)", r2.stderr)]
+    fz_all = [float(x) for x in re.findall(r"freeze_start: ([\d.]+)", r.stderr)]
     fz = [x for x in fz_all if x < a.ignore_freeze_after] if a.ignore_freeze_after > 0 else fz_all
     # --- frames
     imgs = []
