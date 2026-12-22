@@ -36,6 +36,8 @@ def main():
     ap.add_argument("--label", default="001")
     ap.add_argument("--mobile-cols", type=int, default=4)
     ap.add_argument("--thumb-w", type=int, default=270)
+    ap.add_argument("--ignore-freeze-after", type=float, default=0.0,
+                    help="此时间之后的静帧不计入（如片尾静态 endcard 卡 3.2s，传 base_end 314.6）")
     a = ap.parse_args()
     out = Path(a.outdir); out.mkdir(parents=True, exist_ok=True)
     times = [float(x) for x in a.times.split(",") if x.strip()]
@@ -45,7 +47,8 @@ def main():
     r = run(["ffmpeg", "-hide_banner", "-i", a.video, "-vf", "blackdetect=d=0.2:pix_th=0.10", "-an", "-f", "null", "-"])
     blacks = re.findall(r"black_start:([\d.]+) black_end:([\d.]+)", r.stderr)
     r2 = run(["ffmpeg", "-hide_banner", "-i", a.video, "-vf", "freezedetect=n=-55dB:d=2.5", "-an", "-f", "null", "-"])
-    fz = re.findall(r"freeze_start: ([\d.]+)", r2.stderr)
+    fz_all = [float(x) for x in re.findall(r"freeze_start: ([\d.]+)", r2.stderr)]
+    fz = [x for x in fz_all if x < a.ignore_freeze_after] if a.ignore_freeze_after > 0 else fz_all
     # --- frames
     imgs = []
     for i, t in enumerate(times):
@@ -81,6 +84,7 @@ def main():
     mob = out / f"qa_mobile_390_{a.label}.jpg"
     ms.save(mob, quality=86)
     res = {"video": a.video, "frames": len(imgs), "black_frames": blacks, "freeze_starts": fz,
+           "freeze_starts_all": fz_all, "ignore_freeze_after": a.ignore_freeze_after,
            "contact_sheet": str(cs), "mobile_sheet": str(mob),
            "pass": (len(blacks) == 0 and len(fz) == 0)}
     (out / "qa_visual.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")

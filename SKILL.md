@@ -65,7 +65,8 @@ agent_created: true
 | 7 | 封面：ImageGen 出空镜 → `make_cover.py --bg ... --line1 --line2 --ep 001`；`make_srt.py` 出 SRT | 02 封面 / 03 SRT | 封面主推句 = 05 主推标题 |
 | 8 | 混音：`events.json`（bed −35.5dB、dur=total，**无 events**）→ `make_audio.py --events events.json --voice voice_master.wav --out final_audio.wav --dur <total>` | final_audio.wav（I=−15.5 LUFS、TP ≤ −1） | 成片 I −15.5±0.6、TP ≤ −1.0 |
 | 9 | 合成：`compose.py --base base_cut.mp4 --base-end <base_end> --total <total> --cards cards.json --card-dir cards --cap cap_track.mov --out cardcap.mp4 --crf 17 --workers 4`（按卡片边界切 50 段并行编码→concat；含 endcard 淡入） | cardcap.mp4（纯视频，含字幕+卡片+endcard） | frames = total×30；avg_frame_rate 30/1；抽帧核卡片/字幕/endcard |
-| 10 | 封装交付：mux（`-c:v copy -c:a aac 256k -movflags +faststart`）→ `embed_cover.py`（+1 封面帧）→ `qa_check.py --expect-frames <total×30> --cover ...` → `qa_visual.py` → 05/06/04/07 → `present_files` | 01–07 | 见「验收门控」 |
+| 9b | **CFR 归整**：`ffmpeg -i cardcap.mp4 -vf "setpts=N/30/TB" -r 30 -fps_mode cfr -c:v libx264 -crf 17 …（同 ENC 参数） cardcap_cfr.mp4`（消除 concat 段边界微秒抖动与重复 dts） | cardcap_cfr.mp4 | avg_frame_rate=30/1；帧间隔 0.033333/0.033334 |
+| 10 | 封装交付：mux（`-c:v copy -c:a aac 256k -movflags +faststart`）→ `embed_cover.py`（+1 封面帧）→ `qa_check.py --expect-frames <total×30> --cover ...` → `qa_visual.py --ignore-freeze-after <base_end>` → 05/06/04/07 → `present_files` | 01–07 | 见「验收门控」 |
 
 ## compose.py 关键约定（踩过坑，必须遵守）
 - **严格 CFR**：每段 filter 末尾 `setpts=N/30/TB`，否则 `-ss` 快进 seek 会让段首帧带亚帧偏移，concat 后 avg_frame_rate 不是 30/1、时长对不齐。
@@ -83,7 +84,7 @@ agent_created: true
 
 ## 验收门控（全过才交付）
 - `qa_check.py`：1080×1920 / 30fps / H.264 High / yuv420p / bt709 / AAC 48k 立体声 / 帧数 = 期望正片 + 1 封面帧 / 解码无错 / faststart / 响度 −15.5±0.6 / TP ≤ −1.0 / 第 1 帧 = 封面（平均绝对差 ≤ 8）全 PASS。
-- `qa_visual.py`：无 ≥0.2s 黑帧、无 ≥2.5s 静帧；看 `contact_sheet` 与 `qa_mobile_390` 联系表（卡片不遮脸、不压字幕、字可读）。
+- `qa_visual.py --ignore-freeze-after <base_end>`：无 ≥0.2s 黑帧、正文无 ≥2.5s 静帧（片尾静态 endcard 3.2s 豁免）；看 `contact_sheet` 与 `qa_mobile_390` 联系表（卡片不遮脸、不压字幕、字可读）。
 - 文案一致性：封面大字 = 05 主推标题 = endcard 标题 = 口播最后一句提问；时长/帧数/大小以 ffprobe 为准写进 06。
 - 交付：01–07 齐全；07 含 skill zip、cover_template、cards.json 样例；06 记录成片 MD5。
 

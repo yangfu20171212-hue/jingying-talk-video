@@ -88,12 +88,22 @@ python3 $SK/scripts/compose.py --base base_cut.mp4 --base-end 314.6 --total 317.
 - **坑 4**：长时后台跑可能被杀（段文件无 moov）→ `--resume` 会按 `nb_read_packets` 校验并重建不完整段；循环重跑直到 concat 成功。
 - **坑 5**：脚本结尾清理 `seg/` 可能被安全删除守卫拦截 → 手工 `rm -rf seg` 释放空间。
 
+## Step 9b CFR 归整（concat 后必做一次）
+concat 是按微秒累加段偏移的，52 段会带来 0.x ms 级边界抖动，极端时出现重复 dts（qa_check 报 `non monotonically increasing dts`）。
+```bash
+ffmpeg -v error -y -i cardcap.mp4 -vf "setpts=N/30/TB" -r 30 -fps_mode cfr \
+  -c:v libx264 -preset medium -crf 17 -pix_fmt yuv420p -g 60 -keyint_min 60 -sc_threshold 0 \
+  -profile:v high -level 4.2 -x264-params keyint=60:min-keyint=60:scenecut=0:bframes=2 \
+  -color_primaries bt709 -color_trc bt709 -colorspace bt709 -an -movflags +faststart cardcap_cfr.mp4
+```
+之后用 `cardcap_cfr.mp4` 替代 `cardcap.mp4` 进入封装。核验：`ffprobe ... avg_frame_rate` 应=30/1，帧间隔只出现 0.033333/0.033334。
+
 ## Step 10 封装 + 封面首帧 + QA
 ```bash
-ffmpeg -v error -y -i cardcap.mp4 -i final_audio.wav -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 256k -ar 48000 -ac 2 -movflags +faststart final_nocover.mp4
+ffmpeg -v error -y -i cardcap_cfr.mp4 -i final_audio.wav -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 256k -ar 48000 -ac 2 -movflags +faststart final_nocover.mp4
 python3 $SK/scripts/embed_cover.py --video final_nocover.mp4 --cover "02_封面_....png" --out "01_成片_....mp4"
 python3 $SK/scripts/qa_check.py --video "01_成片_....mp4" --cover "02_封面_....png" --expect-frames 9534 --expect-lufs -15.5 --json qa/qa_report.json
-python3 $SK/scripts/qa_visual.py --video "01_成片_....mp4" --outdir qa --label 001
+python3 $SK/scripts/qa_visual.py --video "01_成片_....mp4" --outdir qa --label 001 --ignore-freeze-after 314.6
 ```
 - `--expect-frames` 是正片帧数（不含封面帧）；脚本自动 +1 比对。
 - `embed_cover.py` 输出 `frames N -> N+1`；成片 9535 帧 / 317.833s。
