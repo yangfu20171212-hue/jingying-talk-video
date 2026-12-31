@@ -21,9 +21,10 @@ def main():
     a = ap.parse_args()
     edl = json.load(open(a.edl, encoding="utf-8"))
     segs = edl["segs"]
+    FPS = int(round(edl.get("fps", 30)))  # EDL 的帧号基准；原片不是 30fps（如手机 50/60fps）时必须先转 30fps 再按帧号裁剪
     parts = []
     for i, s in enumerate(segs):
-        parts.append(f"[0:v]trim=start_frame={s['sf0']}:end_frame={s['sf1']},setpts=PTS-STARTPTS[v{i}]")
+        parts.append(f"[0:v]fps={FPS},trim=start_frame={s['sf0']}:end_frame={s['sf1']},setpts=PTS-STARTPTS[v{i}]")
     fc = ";".join(parts) + ";" + "".join(f"[v{i}]" for i in range(len(segs))) + f"concat=n={len(segs)}:v=1:a=0"
     if a.grade == "warm":
         fc += (",scale=1080:1920:flags=lanczos,"
