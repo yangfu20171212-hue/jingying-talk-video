@@ -51,6 +51,8 @@ agent_created: true
 - 交付目录：`.../workbuddy/<会话目录>/李刚只讲真话_<NNN>_<主题>/`，固定 01–07：
   01 成片 ｜ 02 封面 PNG ｜ 03 字幕 SRT ｜ 04 纸感卡片样张（本期 30 张联系表）｜ 05 发布文案 ｜ 06 交付说明 ｜ 07 模板与 skill 包
 - 全部脚本 `$SK/scripts/`（`SK=~/.workbuddy/skills/jingying-talk-video`），参考文档 `$SK/references/`，001 期样本 `$SK/assets/example-001/`。
+- 本机执行环境：脚本一律用 `~/.hermes/video-venv/bin/python` 跑（系统 python3 没装 numpy/Pillow/mlx_whisper），ffmpeg 用 `~/.local/bin/ffmpeg`；建环境、下载思源黑体/转写模型、无真原片时做测试样片的做法见 references/hermes-host-env.md。
+- 时间基准三处对齐（验过的口径）：`base_end`＝正片时长，`total`＝`base_end`＋片尾 3.2s；`render_captions.py --duration` 必须传 `total`（只渲到 base_end 会让 compose 在片尾段取字幕帧失败）；`qa_check.py --expect-frames` 传 `total×30`（正片帧数，脚本自己 +1 封面帧）。
 
 ## 十步流水线
 | 步 | 动作 | 产物 | 门控 |
