@@ -39,4 +39,14 @@ ffmpeg -loop 1 -i 口播_正脸_A.png -i tts.wav -filter_complex \
 
 ## 推 GitHub
 
-`sync_github.sh` 走 https；本机没有 `gh` 登录、没配 `git config --global user.email` 时 commit/push 会失败 → 如实告知用户「改在本地了但推不上去」，不要假装推过。
+- 本机 git 全局配了 `http.proxy`：HTTPS 推送常超时或报 `request_failed`，**改 SSH 远端**（`git remote set-url origin git@github.com:<owner>/<repo>.git`）能直通。公钥在 `~/.ssh/id_ed25519.pub`，用户贴到 https://github.com/settings/ssh/new 。
+- 贴完先 `ssh -T git@github.com`：`Hi <username>!` 只说明密钥挂在哪个账号，**不一定是仓库主人**。本机曾贴到别的账号，push 报 `Permission to <owner>/<repo> denied to <user>`；同一把公钥可同时加到多个账号（换 owner 账号再贴一次，或加为协作者），不要重新生成密钥。
+- 提交前确认 `git config --global user.name / user.email` 已设，否则 commit 失败；凭据助手用 `osxkeychain`。
+- 没凭据就如实说「改在本地了但推不上去」，不要假装推过。
+
+## 本机实际拓扑（2026-12-31 起）
+
+- GitHub 账号：`z13035272819-cyber`（用户本人）；原仓库属 `yangfu20171212-hue`（李刚），**本机无写权限，不要往上游直推**。
+- 两个技能仓库都已 fork 到 `z13035272819-cyber/<repo>`：`origin`＝自己的 fork（SSH，可推），`upstream`＝李刚的原仓库（只读）。
+- 流程：改技能 → commit → `git push origin HEAD` → 开 PR 给上游（`gh pr create --repo yangfu20171212-hue/jingying-talk-video --head z13035272819-cyber:main --base main`）。`sync_pull.sh` 拉 `origin`（fork），同步上游用 `git fetch upstream && git merge upstream/main`。
+- 令牌：`~/.hermes/github_token`（0600，已 gh auth 入钥匙串）；SSH 公钥 `~/.ssh/id_ed25519.pub` 已挂 `z13035272819-cyber`。
